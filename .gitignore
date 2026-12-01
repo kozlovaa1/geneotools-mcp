@@ -1,0 +1,23 @@
+node_modules/
+coverage/
+*.tsbuildinfo
+*.log
+
+# Local databases, SQLite journals, and attachments
+*.[aA][tT][dD][bB]*
+*.[aA][tT]5
+*.sqlite*
+*.db
+*.db-*
+*.[fF][iI][lL][eE][sS]/
+
+# Local configuration and credentials
+.env*
+*.pem
+*.key
+.mcp.json
+.npmrc
+.codex/
+.idea/
+.vscode/
+.DS_Store
