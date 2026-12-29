@@ -1,3 +1,4 @@
+import { previewSourceChanges, readSource, SourceError } from '../lib/atdb/sources';
 import { EventDateError } from '../lib/atdb/eventDates';
 import { PlaceHistoryError, previewPlaceHistory } from '../lib/atdb/placeHistory';
 import { auditPlacePeriods, PlaceTransferError, transferPlaceLinks } from '../lib/atdb/placeTools';
@@ -106,7 +107,7 @@ async function main(): Promise<void> {
   const path = process.argv[2] || process.env.GENEOTOOLS_ATDB;
   if (!path) throw new SnapshotError('atdb.path-required');
 
-  const server = new McpServer({ name: 'geneotools', version: '0.2.0' });
+  const server = new McpServer({ name: 'geneotools', version: '0.3.0' });
   let snapshot: ReturnType<typeof loadSnapshot> | undefined;
   let preview: { id: string; digest: string; rebuilt: Uint8Array } | undefined;
   let exporting = false;
@@ -124,6 +125,7 @@ async function main(): Promise<void> {
         console.error('[geneotools-mcp]', error.code);
         return toolError(error.code, error.message);
       }
+      if (error instanceof SourceError) return toolError('atdb.source', error.message);
       if (error instanceof EventDateError) return toolError('atdb.event-date', error.message);
       if (error instanceof PlaceHistoryError) {
         return result({ code: 'atdb.place-history', message: error.message, missingIds: error.missingIds }, true);
@@ -196,6 +198,32 @@ async function main(): Promise<void> {
     if (!data) return toolError('atdb.person-not-found', 'Один из указанных ID отсутствует в снимке.');
     debug('find_relationship', { steps: data.steps.length });
     return result(data);
+  }));
+
+  server.registerTool('get_source', {
+    description: 'Прочитать название, описание и ссылку источника. sourceId можно получить через get_evidence.',
+    inputSchema: { sourceId: id },
+    annotations: readOnly,
+  }, ({ sourceId }) => withSnapshot(async ({ bytes }) => result(await readSource(bytes, sourceId))));
+
+  const sourceText = z.string().max(100_000).regex(/\S/).refine((value) => !value.includes('\0'));
+  const expectedText = z.string().nullable().optional();
+  server.registerTool('preview_source_changes', {
+    description: 'Проверить правки источников перед export_atdb_copy. appendNote добавляет абзац к описанию. expected сверяет прежние значения. null очищает описание или ссылку.',
+    inputSchema: {
+      changes: z.array(z.strictObject({
+        sourceId: id,
+        title: sourceText.optional(),
+        description: sourceText.nullable().optional(),
+        url: z.string().max(10000).url().regex(/^https?:\/\//i).nullable().optional(),
+        appendNote: sourceText.optional(),
+        expected: z.strictObject({ title: expectedText, description: expectedText, url: expectedText }).optional(),
+      })).min(1).max(100),
+    },
+    annotations: { ...readOnly, idempotentHint: false },
+  }, ({ changes }) => withSnapshot(async ({ bytes }) => {
+    const preview = await previewSourceChanges(bytes, changes);
+    return result({ previewId: stagePreview(bytes, preview.rebuilt), changes: preview.changes });
   }));
 
   server.registerTool('get_evidence', {

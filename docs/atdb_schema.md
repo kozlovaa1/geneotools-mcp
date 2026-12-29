@@ -105,6 +105,7 @@ flowchart LR
 |---|---:|---|---|
 | `Documents` | 8 | `ValuesLinks` → `Places` | Место документа |
 | `Events` | 25 | `ValuesLinks` → `Places` | «Откуда» для «Иммиграции» (`et_id = 19`) |
+| `Sources` | 110, 115, 142 | `ValuesStr` | Название, описание и ссылка. В ATDB версии 8 редактируются через `preview_source_changes` |
 | `Events` | 28 | `ValuesLinks` → `Places` | Место события |
 | `Events` | 29 | `ValuesDates` | Дата события |
 | `Events` | 120 | `ValuesNum` | Координаты события |

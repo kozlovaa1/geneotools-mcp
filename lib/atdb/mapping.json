@@ -8,7 +8,7 @@
     "persons": { "code": 13, "confidence": "invariant", "read": true, "write": true },
     "places": { "code": 14, "confidence": "invariant", "read": true, "write": true },
     "sourceDetails": { "code": 15, "confidence": "fixture-specific", "read": true, "write": false },
-    "sources": { "code": 16, "confidence": "fixture-specific", "read": true, "write": false },
+    "sources": { "code": 16, "confidence": "invariant", "read": true, "write": true },
     "legacyPersons": { "code": 9, "confidence": "legacy-fallback", "read": true, "write": false },
     "legacyEvents": { "code": 11, "confidence": "legacy-fallback", "read": true, "write": false },
     "legacyFamilies": { "code": 13, "confidence": "legacy-fallback", "read": true, "write": false }
@@ -45,6 +45,9 @@
     "eventOriginPlaceLink": { "allowPlaceRetarget": true, "id": 25, "entity": "events", "valueTable": "ValuesLinks", "datatype": null, "linkTarget": "places", "confidence": "fixture-specific", "read": true, "write": false },
     "personResidencePlaceLink": { "allowPlaceRetarget": true, "id": 63, "entity": "persons", "valueTable": "ValuesLinks", "datatype": null, "linkTarget": "places", "confidence": "fixture-specific", "read": true, "write": false },
     "documentPlaceLink": { "allowPlaceRetarget": true, "id": 8, "entity": "documents", "valueTable": "ValuesLinks", "datatype": null, "linkTarget": "places", "confidence": "fixture-specific", "read": true, "write": false },
+    "sourceTitle": { "id": 110, "entity": "sources", "valueTable": "ValuesStr", "datatype": null, "confidence": "invariant", "read": true, "write": true },
+    "sourceDescription": { "id": 115, "entity": "sources", "valueTable": "ValuesStr", "datatype": null, "confidence": "invariant", "read": true, "write": true },
+    "sourceUrl": { "id": 142, "entity": "sources", "valueTable": "ValuesStr", "datatype": null, "confidence": "invariant", "read": true, "write": true },
     "citationPosition": { "id": 105, "entity": "sourceDetails", "valueTable": "ValuesStr", "datatype": null, "confidence": "fixture-specific", "read": true, "write": false },
     "citationQuote": { "id": 108, "entity": "sourceDetails", "valueTable": "ValuesStr", "datatype": null, "confidence": "fixture-specific", "read": true, "write": false }
   }

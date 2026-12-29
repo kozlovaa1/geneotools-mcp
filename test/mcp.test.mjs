@@ -29,12 +29,14 @@ async function fixture() {
       CREATE TABLE EventTypes (id INTEGER PRIMARY KEY, ord INTEGER);
       CREATE TABLE EventRoles (id INTEGER PRIMARY KEY, et_id INTEGER, maxcount INTEGER, ord INTEGER, roletype INTEGER, ismain INTEGER);
       CREATE TABLE Fields (id INTEGER PRIMARY KEY, tablecode INTEGER, datatype INTEGER, area TEXT, defval INTEGER, noautofill INTEGER, et_id INTEGER, et_ord INTEGER);
-      CREATE TABLE ValuesStr (id INTEGER PRIMARY KEY, f_id INTEGER, rec_table INTEGER, rec_id INTEGER, vstr TEXT, lang INTEGER);
+      CREATE TABLE ValuesStr (id INTEGER PRIMARY KEY, f_id INTEGER, rec_table INTEGER, rec_id INTEGER, vstr TEXT, lang INTEGER, lconf INTEGER, ltrust INTEGER);
       CREATE TABLE ValuesLinks (id INTEGER PRIMARY KEY, f_id INTEGER, rec_table INTEGER, rec_id INTEGER, vlink_table INTEGER, vlink_id INTEGER);
       CREATE TABLE ValuesDates (id INTEGER PRIMARY KEY, f_id INTEGER, rec_table INTEGER, rec_id INTEGER,
         y INTEGER, m INTEGER, d INTEGER, y2 INTEGER, m2 INTEGER, d2 INTEGER, calendar INTEGER, calendar2 INTEGER,
         type INTEGER, sort INTEGER, sort2 INTEGER, sort3 INTEGER, sort4 INTEGER, sorty INTEGER, sortm INTEGER, sortd INTEGER, sorty2 INTEGER, sortm2 INTEGER, sortd2 INTEGER, lconf INTEGER, ltrust INTEGER);
       CREATE TABLE Log (id INTEGER PRIMARY KEY, rec_table INTEGER, rec_id INTEGER, action INTEGER, moment TEXT, name TEXT);
+      CREATE TABLE Sources (id INTEGER PRIMARY KEY, stype INTEGER);
+      INSERT INTO Sources VALUES (1, 1);
       CREATE TABLE Documents (id INTEGER PRIMARY KEY, path TEXT);
       CREATE TABLE DocumentDetails (id INTEGER PRIMARY KEY, d_id INTEGER, rec_table INTEGER, rec_id INTEGER, rec_ord INTEGER, ismain INTEGER);
     `);
@@ -47,7 +49,7 @@ async function fixture() {
       db.run(`CREATE TRIGGER register${table} AFTER INSERT ON ${table} BEGIN
         INSERT INTO Recs (rec_table, rec_id) VALUES (${code}, NEW.id); END;`);
     }
-    for (const key of ['personFirstName', 'personLastName', 'placeName', 'placeNamingDate', 'eventDate', 'eventPlaceLink']) {
+    for (const key of ['personFirstName', 'personLastName', 'sourceTitle', 'sourceDescription', 'sourceUrl', 'placeName', 'placeNamingDate', 'eventDate', 'eventPlaceLink']) {
       const { id, entity, datatype } = fields[key];
       db.run('INSERT INTO Fields (id, tablecode, datatype) VALUES (?, ?, ?)', [id, tableCodes[entity].code, datatype]);
     }
@@ -99,8 +101,15 @@ test('MCP reads a synthetic snapshot and exports verified copies', async (t) => 
     return { action: 'accept', content: { confirm: true } };
   });
   try {
-    assert.equal(client.getServerVersion().version, '0.2.0');
-    assert.equal((await client.listTools()).tools.length, 14);
+    assert.equal(client.getServerVersion().version, '0.3.0');
+    assert.equal((await client.listTools()).tools.length, 16);
+    const source = await call('get_source', { sourceId: 1 });
+    assert.equal(source.description, null);
+    const notes = await call('preview_source_changes', {
+      changes: [{ sourceId: 1, expected: { description: null }, appendNote: 'Лист 12' }],
+    });
+    assert.equal(notes.changes[0].after, 'Лист 12');
+    assert.equal((await call('get_source', { sourceId: 1 })).description, null);
     await call('audit_place_periods');
     await call('preview_place_history', {
       periods: [{ placeId: 1, period: { start: { date: '1800-00-00' } } }], groups: [[1, 2]],
