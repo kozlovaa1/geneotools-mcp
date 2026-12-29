@@ -1,3 +1,6 @@
+import { EventDateError } from '../lib/atdb/eventDates';
+import { PlaceHistoryError, previewPlaceHistory } from '../lib/atdb/placeHistory';
+import { auditPlacePeriods, PlaceTransferError, transferPlaceLinks } from '../lib/atdb/placeTools';
 import { randomUUID } from 'node:crypto';
 import { access, open, realpath } from 'node:fs/promises';
 import { basename, extname, join } from 'node:path';
@@ -103,7 +106,7 @@ async function main(): Promise<void> {
   const path = process.argv[2] || process.env.GENEOTOOLS_ATDB;
   if (!path) throw new SnapshotError('atdb.path-required');
 
-  const server = new McpServer({ name: 'geneotools', version: '0.1.0' });
+  const server = new McpServer({ name: 'geneotools', version: '0.2.0' });
   let snapshot: ReturnType<typeof loadSnapshot> | undefined;
   let preview: { id: string; digest: string; rebuilt: Uint8Array } | undefined;
   let exporting = false;
@@ -121,6 +124,11 @@ async function main(): Promise<void> {
         console.error('[geneotools-mcp]', error.code);
         return toolError(error.code, error.message);
       }
+      if (error instanceof EventDateError) return toolError('atdb.event-date', error.message);
+      if (error instanceof PlaceHistoryError) {
+        return result({ code: 'atdb.place-history', message: error.message, missingIds: error.missingIds }, true);
+      }
+      if (error instanceof PlaceTransferError) return toolError('atdb.place-transfer', error.message);
       if (error instanceof AtdbBuildError) {
         const issues = error.report.issues.map(({ code, entityType, field }) => ({ code, entityType, field }));
         return result({ code: error.code, message: error.message, issues }, true);
@@ -220,8 +228,60 @@ async function main(): Promise<void> {
     return result(await readAtdbChangeLog(bytes, input));
   }));
 
+  server.registerTool('audit_place_periods', {
+    description: 'Проверить даты событий и отправлений по периодам именования всей цепочки. placeId ограничивает выборку веткой.',
+    inputSchema: { placeId: id.optional(), offset, limit },
+    annotations: readOnly,
+  }, ({ placeId, offset, limit }) => withSnapshot(({ data }) => {
+    if (placeId && !data.places.some((p) => p.id === placeId)) return toolError('atdb.place-not-found', 'Место отсутствует.');
+    const { issues, ...stats } = auditPlacePeriods(data, placeId);
+    return result({ ...stats, total: issues.length, items: issues.slice(offset, offset + limit) });
+  }));
+
+  const boundary = z.strictObject({
+    date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+    calendar: z.enum(['gregorian', 'julian']).optional(),
+  });
+  server.registerTool('preview_place_history', {
+    description: 'Предпросмотр истории мест в памяти. periods заменяет период целиком (start/end, ГГГГ-ММ-ДД, неизвестные части 00), null очищает. groups задаёт полный новый состав затронутых групп исторических названий, [id] отделяет место. Экспорт только через export_atdb_copy.',
+    inputSchema: {
+      periods: z.array(z.strictObject({
+        placeId: id,
+        period: z.strictObject({ start: boundary.optional(), end: boundary.optional() }).nullable(),
+      })).min(1).max(100).optional(),
+      groups: z.array(z.array(id).min(1).max(100)).min(1).max(100).optional(),
+    },
+    annotations: { ...readOnly, idempotentHint: false },
+  }, (input) => withSnapshot(async ({ bytes }) => {
+    const { rebuilt, ...changes } = await previewPlaceHistory(bytes, input);
+    return result({ previewId: stagePreview(bytes, rebuilt), ...changes });
+  }));
+
+  server.registerTool('preview_place_merge', {
+    description: 'Перенести прямые привязки между местами в памяти. Без references переносятся все. Обе карточки, их потомки и история сохраняются. Для записи новой копии нужен export_atdb_copy.',
+    inputSchema: {
+      sourceId: id, targetId: id,
+      references: z.array(z.strictObject({ kind: z.enum(['event', 'origin', 'residence', 'document']), id })).min(1).max(1000).optional(),
+    },
+    annotations: { ...readOnly, idempotentHint: false },
+  }, (input) => withSnapshot(async ({ bytes, queries }) => {
+    const { moved, rebuilt } = await transferPlaceLinks(bytes, input);
+    const source = queries.getPlace(input.sourceId, 0, 1)!;
+    const target = queries.getPlace(input.targetId, 0, 1)!;
+    return result({
+      previewId: stagePreview(bytes, rebuilt), source: source.place, target: target.place,
+      sourceRetained: true, childrenRetained: source.children.total,
+      total: moved.length, counts: {
+        event: moved.filter((r) => r.kind === 'event').length,
+        origin: moved.filter((r) => r.kind === 'origin').length,
+        residence: moved.filter((r) => r.kind === 'residence').length,
+        document: moved.filter((r) => r.kind === 'document').length,
+      }, sample: moved.slice(0, 100),
+    });
+  }));
+
   server.registerTool('preview_changes', {
-    description: 'Проверить правки существующих персон, родов, событий и мест. Возвращает значения до и после и ID предпросмотра для экспорта копии. Значение null очищает поле.',
+    description: 'Проверить правки существующих персон, родов, событий и мест. Возвращает значения до и после и ID предпросмотра для экспорта копии. Поле date события принимает полную точную дату ГГГГ-ММ-ДД в исходном календаре. Старый стиль сохраняется и при правке birthDate и deathDate. Для date и дат старого стиля null недоступен.',
     inputSchema: { changes: z.array(changeSchema).min(1).max(100) },
     annotations: { ...readOnly, idempotentHint: false },
   }, ({ changes }) => withSnapshot(async ({ bytes, data }) => {

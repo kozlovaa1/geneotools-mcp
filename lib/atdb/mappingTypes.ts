@@ -30,6 +30,7 @@ export interface FieldRule extends ScopedRule {
   valueTable: ValuesTable;
   datatype?: number | null;
   linkTarget?: AtdbEntity;
+  allowPlaceRetarget?: boolean;
 }
 
 export interface AtdbMappingRegistry {

@@ -230,7 +230,7 @@ function hasRequiredLifeEventDateTables(db: SqlJsDatabase): boolean {
   return tableExists(db, 'Events') && tableExists(db, 'EventDetails') && tableExists(db, 'EventRoles') && tableExists(db, 'ValuesDates');
 }
 
-function resolveLifeEventId(
+export function resolveLifeEventId(
   db: SqlJsDatabase,
   context: AtdbSchemaContext,
   personId: number,

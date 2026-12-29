@@ -291,3 +291,20 @@ function isValidAtdbDateParts(year: number, month: number, day: number): boolean
 
   return true;
 }
+
+// Полные даты в ATDB сортируются по григорианскому эквиваленту.
+export function calendarDateKey(y: number, m: number, d: number, calendar: number | null): number | null {
+  let key = y * 10000 + m * 100 + d;
+  const leap = y % 4 === 0 && (calendar === 1 || y % 100 !== 0 || y % 400 === 0);
+  if (d > [0, 31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][m])
+    return null;
+  if (calendar === 1) {
+    const year = m <= 2 ? y - 1 : y;
+    const delta = Math.floor(year / 100) - Math.floor(year / 400) - 2;
+    const date = new Date(0);
+    date.setUTCFullYear(y, m - 1, d + delta);
+    key = date.getUTCFullYear() * 10000 + (date.getUTCMonth() + 1) * 100 + date.getUTCDate();
+    if (key < 10000 || key > 99991231) return null;
+  }
+  return key;
+}

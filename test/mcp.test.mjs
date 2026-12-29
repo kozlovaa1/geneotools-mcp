@@ -23,7 +23,7 @@ async function fixture() {
       CREATE TABLE Recs (rec_table INTEGER, rec_id INTEGER, guid BLOB DEFAULT (randomblob(16)), di INTEGER DEFAULT 1, PRIMARY KEY (rec_table, rec_id));
       CREATE TABLE Persons (id INTEGER PRIMARY KEY, sex INTEGER);
       CREATE TABLE Families (id INTEGER PRIMARY KEY, color INTEGER);
-      CREATE TABLE Places (id INTEGER PRIMARY KEY, parent_id INTEGER, maskfull INTEGER, maskshort INTEGER);
+      CREATE TABLE Places (id INTEGER PRIMARY KEY, parent_id INTEGER, group_id INTEGER, maskfull INTEGER, maskshort INTEGER);
       CREATE TABLE Events (id INTEGER PRIMARY KEY, et_id INTEGER);
       CREATE TABLE EventDetails (id INTEGER PRIMARY KEY, p_id INTEGER, e_id INTEGER, er_id INTEGER, e_ord INTEGER, p_ord INTEGER);
       CREATE TABLE EventTypes (id INTEGER PRIMARY KEY, ord INTEGER);
@@ -33,7 +33,7 @@ async function fixture() {
       CREATE TABLE ValuesLinks (id INTEGER PRIMARY KEY, f_id INTEGER, rec_table INTEGER, rec_id INTEGER, vlink_table INTEGER, vlink_id INTEGER);
       CREATE TABLE ValuesDates (id INTEGER PRIMARY KEY, f_id INTEGER, rec_table INTEGER, rec_id INTEGER,
         y INTEGER, m INTEGER, d INTEGER, y2 INTEGER, m2 INTEGER, d2 INTEGER, calendar INTEGER, calendar2 INTEGER,
-        type INTEGER, sorty INTEGER, sortm INTEGER, sortd INTEGER, sorty2 INTEGER, sortm2 INTEGER, sortd2 INTEGER, lconf INTEGER, ltrust INTEGER);
+        type INTEGER, sort INTEGER, sort2 INTEGER, sort3 INTEGER, sort4 INTEGER, sorty INTEGER, sortm INTEGER, sortd INTEGER, sorty2 INTEGER, sortm2 INTEGER, sortd2 INTEGER, lconf INTEGER, ltrust INTEGER);
       CREATE TABLE Log (id INTEGER PRIMARY KEY, rec_table INTEGER, rec_id INTEGER, action INTEGER, moment TEXT, name TEXT);
       CREATE TABLE Documents (id INTEGER PRIMARY KEY, path TEXT);
       CREATE TABLE DocumentDetails (id INTEGER PRIMARY KEY, d_id INTEGER, rec_table INTEGER, rec_id INTEGER, rec_ord INTEGER, ismain INTEGER);
@@ -47,7 +47,7 @@ async function fixture() {
       db.run(`CREATE TRIGGER register${table} AFTER INSERT ON ${table} BEGIN
         INSERT INTO Recs (rec_table, rec_id) VALUES (${code}, NEW.id); END;`);
     }
-    for (const key of ['personFirstName', 'personLastName', 'placeName', 'eventDate', 'eventPlaceLink']) {
+    for (const key of ['personFirstName', 'personLastName', 'placeName', 'placeNamingDate', 'eventDate', 'eventPlaceLink']) {
       const { id, entity, datatype } = fields[key];
       db.run('INSERT INTO Fields (id, tablecode, datatype) VALUES (?, ?, ?)', [id, tableCodes[entity].code, datatype]);
     }
@@ -55,7 +55,7 @@ async function fixture() {
     db.run('INSERT INTO EventTypes VALUES (?, 1)', [birth]);
     db.run('INSERT INTO EventRoles VALUES (101, ?, 1, 1, 1, 1), (102, ?, 1, 2, 2, 0), (103, ?, 1, 3, 2, 0)', [birth, birth, birth]);
     db.run('INSERT INTO Persons VALUES (1, 1), (2, 1)');
-    db.run('INSERT INTO Places VALUES (1, NULL, 1, 1)');
+    db.run('INSERT INTO Places VALUES (1, NULL, NULL, 1, 1), (2, NULL, NULL, 1, 1)');
     db.run('INSERT INTO Events VALUES (1, ?)', [birth]);
     db.run('INSERT INTO EventDetails VALUES (1, 2, 1, 101, 1, 1), (2, 1, 1, 102, 1, 2)');
     db.run(`INSERT INTO ValuesStr (f_id, rec_table, rec_id, vstr)
@@ -99,7 +99,14 @@ test('MCP reads a synthetic snapshot and exports verified copies', async (t) => 
     return { action: 'accept', content: { confirm: true } };
   });
   try {
-    assert.equal((await client.listTools()).tools.length, 11);
+    assert.equal(client.getServerVersion().version, '0.2.0');
+    assert.equal((await client.listTools()).tools.length, 14);
+    await call('audit_place_periods');
+    await call('preview_place_history', {
+      periods: [{ placeId: 1, period: { start: { date: '1800-00-00' } } }], groups: [[1, 2]],
+    });
+    await call('preview_place_merge', { sourceId: 1, targetId: 2, references: [{ kind: 'event', id: 1 }] });
+    await call('preview_changes', { changes: [{ entityType: 'event', id: 1, fields: [{ field: 'date', value: '1900-01-03' }] }] });
     const { people } = await call('search_people', { name: 'Тестовый', year: 1900, place: 'Учебное место' });
     assert.deepEqual(people.map(({ id }) => id), [2]);
     assert.equal((await call('get_person', { personId: 2 })).events[0].roles[0].roleId, 101);

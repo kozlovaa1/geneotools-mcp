@@ -90,6 +90,7 @@ export interface Event {
 }
 
 export interface Place {
+  groupId?: number;
   id: number;
   name?: string;
   shortName?: string;

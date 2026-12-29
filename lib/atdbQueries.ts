@@ -71,15 +71,17 @@ export const atdbEventTypeNames: Readonly<Record<number, string>> = {
 
 function createPlaceQueries(data: ParsedAtdb) {
   const places = data.places.map((
-    { id, name, shortName, comment, parentId, parentPath, placeNamingDate, placeNamingDateInfo },
+    { id, name, shortName, comment, parentId, parentPath, groupId, placeNamingDate, placeNamingDateInfo },
   ) => ({
     id, name, shortName, comment, parentId, parentPath,
     fullName: formatAtdbPlaceLabel(data, id),
+    groupId, namingDateInfo: placeNamingDateInfo,
     namingDate: placeNamingDateInfo?.display || placeNamingDate,
   })).sort((a, b) => a.id - b.id);
   const placeById = new Map(places.map((place) => [place.id, place]));
   const index = places.map((place) => ({ place, label: words([place.fullName, place.shortName].join(' ')) }));
   type ReferenceKind = 'birth' | 'death' | 'residence' | 'event' | 'origin' | 'document';
+  const eventById = new Map(data.events.map((event) => [event.id, event]));
   const links = new Map<number, { kind: ReferenceKind; id: number }[]>();
 
   function addLink(placeId: number | undefined, kind: ReferenceKind, id: number) {
@@ -122,8 +124,15 @@ function createPlaceQueries(data: ParsedAtdb) {
     const references = links.get(placeId) ?? [];
     return {
       place, ancestors,
+      historicalNames: place.groupId == null ? [] : places.filter(
+        (other) => other.id !== place.id && other.groupId === place.groupId,
+      ),
       children: searchPlaces({ parentId: placeId, offset: 0, limit }),
-      references: { total: references.length, items: references.slice(offset, offset + limit) },
+      references: { total: references.length, items: references.slice(offset, offset + limit).map((link) => {
+        if (link.kind !== 'event' && link.kind !== 'origin') return link;
+        const event = eventById.get(link.id);
+        return { ...link, dateInfo: event?.dateInfo, typeCode: event?.eventType };
+      }) },
     };
   }
   return { searchPlaces, getPlace };

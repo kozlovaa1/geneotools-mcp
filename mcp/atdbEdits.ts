@@ -4,12 +4,13 @@ import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'nod
 import { z } from 'zod';
 import { ATDB_EDITABLE_FIELDS, getOriginalField } from '../lib/atdbEditDraft';
 import { applyAtdbChanges, type AtdbChangeSet, type ParsedAtdb } from '../lib/sqlProcessor';
+import { editEventDates, EventDateError, type EventDateEdit } from '../lib/atdb/eventDates';
 
 export const changeSchema = z.strictObject({
   entityType: z.enum(['person', 'family', 'event', 'place']),
   id: z.number().int().positive(),
   fields: z.array(z.strictObject({
-    field: z.enum(Object.values(ATDB_EDITABLE_FIELDS).flat()),
+    field: z.enum([...Object.values(ATDB_EDITABLE_FIELDS).flat(), 'date'] as const),
     value: z.union([z.string().max(10_000), z.number().int(), z.null()]),
   })).min(1).max(9),
 });
@@ -25,8 +26,33 @@ export function atdbDigest(bytes: Uint8Array): string {
   return createHash('sha256').update(bytes).digest('hex');
 }
 
-export async function previewAtdbChanges(bytes: Uint8Array, data: ParsedAtdb, changeSet: AtdbChangeSet) {
-  const rebuilt = await applyAtdbChanges(bytes, changeSet, { strict: true });
+export async function previewAtdbChanges(bytes: Uint8Array, data: ParsedAtdb, input: { changes: z.infer<typeof changeSchema>[] }) {
+  const changeSet: AtdbChangeSet = { changes: [] };
+  const dates: EventDateEdit[] = [];
+  const seen = new Set<number>();
+  for (const { entityType, id, fields } of input.changes) {
+    const ordinary: AtdbChangeSet['changes'][number]['fields'] = [];
+    for (const { field, value } of fields) {
+      if (field === 'date' && entityType !== 'event') throw new EventDateError('Поле date относится к событию.');
+      if (field === 'date' || (entityType === 'person' && (field === 'birthDate' || field === 'deathDate'))) {
+        const person = entityType === 'person' ? data.persons.find((p) => p.id === id) : undefined;
+        const eventId = field === 'date' ? id : field === 'birthDate' ? person?.birthEventId : person?.deathEventId;
+        if (eventId !== undefined) {
+          if (seen.has(eventId)) throw new EventDateError('Дата события указана повторно.');
+          seen.add(eventId);
+          const info = data.events.find((e) => e.id === eventId)?.dateInfo;
+          if (field === 'date' || info?.metadata.calendar === 1) {
+            if (typeof value !== 'string') throw new EventDateError('Требуется полная дата ГГГГ-ММ-ДД.');
+            dates.push({ entityType: field === 'date' ? 'event' : 'person', id, eventId, field, value });
+            continue;
+          }
+        }
+      }
+      if (field !== 'date') ordinary.push({ field, value });
+    }
+    if (ordinary.length) changeSet.changes.push({ entityType, id, fields: ordinary });
+  }
+  const rebuilt = changeSet.changes.length ? await applyAtdbChanges(bytes, changeSet, { strict: true }) : bytes;
   const differences = changeSet.changes.flatMap(({ entityType, id, fields }) => fields.flatMap(({ field, value }) => {
     const original = getOriginalField(data, { entityType, id, field });
     if (!original.found) return [];
@@ -34,7 +60,9 @@ export async function previewAtdbChanges(bytes: Uint8Array, data: ParsedAtdb, ch
     const after = value ?? (field === 'gender' ? 'Unknown' : null);
     return before === after ? [] : [{ entityType, id, field, before, after }];
   }));
-  return { rebuilt, differences };
+  if (!dates.length) return { rebuilt, differences };
+  const dated = await editEventDates(rebuilt, dates);
+  return { rebuilt: dated.rebuilt, differences: [...differences, ...dated.differences] };
 }
 
 export async function saveAtdbCopy(sourcePath: string, fileName: string, bytes: Uint8Array): Promise<string> {

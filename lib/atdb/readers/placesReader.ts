@@ -25,6 +25,7 @@ export function readPlaces(db: SqlJsDatabase, context: AtdbSchemaContext): Place
   const placeTable = context.tableCode('places');
   const hasValuesStr = tableExists(db, 'ValuesStr');
   const hasValuesDates = tableExists(db, 'ValuesDates');
+  const hasGroup = columnExists(db, 'Places', 'group_id');
   const hasParentColumn = columnExists(db, 'Places', 'parent_id');
   const name = context.resolveFieldRule('placeName', 'read');
   const shortName = context.resolveFieldRule('placeShortName', 'read');
@@ -32,11 +33,12 @@ export function readPlaces(db: SqlJsDatabase, context: AtdbSchemaContext): Place
   const namingDate = context.resolveFieldRule('placeNamingDate', 'read');
 
   try {
-    const placesStmt = db.prepare(`SELECT id${hasParentColumn ? ', parent_id' : ''} FROM Places`);
+    const placesStmt = db.prepare(`SELECT id${hasParentColumn ? ', parent_id' : ''}${hasGroup ? ', group_id' : ''} FROM Places`);
     while (placesStmt.step()) {
       const placeRow = placesStmt.getAsObject();
       const placeId = placeRow.id as number;
       const place: Place = { id: placeId };
+      if (typeof placeRow.group_id === 'number') place.groupId = placeRow.group_id;
       if (typeof placeRow.parent_id === 'number') place.parentId = placeRow.parent_id;
       if (hasValuesStr) {
         const placeDetailsStmt = db.prepare('SELECT f_id, vstr FROM ValuesStr WHERE rec_table = ? AND rec_id = ?');

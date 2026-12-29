@@ -38,13 +38,13 @@
     "familyComment": { "id": 52, "entity": "families", "valueTable": "ValuesStr", "datatype": null, "confidence": "invariant", "read": true, "write": true },
     "placeName": { "id": 93, "entity": "places", "valueTable": "ValuesStr", "datatype": null, "confidence": "invariant", "read": true, "write": true },
     "placeShortName": { "id": 94, "entity": "places", "valueTable": "ValuesStr", "datatype": null, "confidence": "invariant", "read": true, "write": true },
-    "placeNamingDate": { "id": 95, "entity": "places", "valueTable": "ValuesDates", "datatype": null, "confidence": "invariant", "read": true, "write": false },
+    "placeNamingDate": { "id": 95, "entity": "places", "valueTable": "ValuesDates", "datatype": null, "confidence": "invariant", "read": true, "write": true },
     "placeComment": { "id": 104, "entity": "places", "valueTable": "ValuesStr", "datatype": null, "confidence": "invariant", "read": true, "write": true },
     "eventDate": { "id": 29, "entity": "events", "valueTable": "ValuesDates", "datatype": null, "confidence": "invariant", "read": true, "write": true },
-    "eventPlaceLink": { "id": 28, "entity": "events", "valueTable": "ValuesLinks", "datatype": null, "linkTarget": "places", "confidence": "invariant", "read": true, "write": true },
-    "eventOriginPlaceLink": { "id": 25, "entity": "events", "valueTable": "ValuesLinks", "datatype": null, "linkTarget": "places", "confidence": "fixture-specific", "read": true, "write": false },
-    "personResidencePlaceLink": { "id": 63, "entity": "persons", "valueTable": "ValuesLinks", "datatype": null, "linkTarget": "places", "confidence": "fixture-specific", "read": true, "write": false },
-    "documentPlaceLink": { "id": 8, "entity": "documents", "valueTable": "ValuesLinks", "datatype": null, "linkTarget": "places", "confidence": "fixture-specific", "read": true, "write": false },
+    "eventPlaceLink": { "allowPlaceRetarget": true, "id": 28, "entity": "events", "valueTable": "ValuesLinks", "datatype": null, "linkTarget": "places", "confidence": "invariant", "read": true, "write": true },
+    "eventOriginPlaceLink": { "allowPlaceRetarget": true, "id": 25, "entity": "events", "valueTable": "ValuesLinks", "datatype": null, "linkTarget": "places", "confidence": "fixture-specific", "read": true, "write": false },
+    "personResidencePlaceLink": { "allowPlaceRetarget": true, "id": 63, "entity": "persons", "valueTable": "ValuesLinks", "datatype": null, "linkTarget": "places", "confidence": "fixture-specific", "read": true, "write": false },
+    "documentPlaceLink": { "allowPlaceRetarget": true, "id": 8, "entity": "documents", "valueTable": "ValuesLinks", "datatype": null, "linkTarget": "places", "confidence": "fixture-specific", "read": true, "write": false },
     "citationPosition": { "id": 105, "entity": "sourceDetails", "valueTable": "ValuesStr", "datatype": null, "confidence": "fixture-specific", "read": true, "write": false },
     "citationQuote": { "id": 108, "entity": "sourceDetails", "valueTable": "ValuesStr", "datatype": null, "confidence": "fixture-specific", "read": true, "write": false }
   }
